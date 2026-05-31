@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import PulseDots from "./components/PulseDot";
 
 type Message = {
@@ -15,6 +15,12 @@ function App() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
 
   function extractVideoId(url: string) {
     const urlParams = new URLSearchParams(new URL(url).search);
@@ -142,6 +148,7 @@ function App() {
 
         {/* Loading bubble */}
         {isLoading && <PulseDots />}
+        <div ref={messagesEndRef} />
       </div>
 
       {/* Input */}
