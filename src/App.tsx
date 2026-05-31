@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import PulseDots from "./components/PulseDot";
 
 type Message = {
   role: "user" | "ai";
@@ -67,7 +68,6 @@ function App() {
         setIsLoading(false);
       });
     } catch (error) {
-      console.error("Error:", error);
       queueMicrotask(() => {
         setMessages((prev) => [
           ...prev,
@@ -99,49 +99,55 @@ function App() {
     });
   }, []);
 
+  // --- NOT ON VIDEO PAGE ---
   if (!isOnVideoPage) {
     return (
-      <div style={styles.container}>
-        <div style={styles.emptyState}>
-          <span style={styles.emptyIcon}>▶️</span>
-          <p style={styles.emptyText}>Play a YouTube video to start chatting</p>
-        </div>
+      <div className="flex flex-col items-center justify-center h-screen bg-[#0f0f0f]">
+        <span className="text-5xl mb-4">▶️</span>
+        <p className="text-[#aaaaaa] text-sm text-center">
+          Play a YouTube video to start chatting
+        </p>
       </div>
     );
   }
 
+  // --- ON VIDEO PAGE ---
   return (
-    <div style={styles.container}>
+    <div className="flex flex-col h-screen bg-[#0f0f0f] text-[#f1f1f1] font-[Roboto,Arial,sans-serif]">
       {/* Header */}
-      <div style={styles.header}>
-        <span style={styles.headerTitle}>AI Chatbot</span>
+      <div className="px-4 py-4 border-b border-[#272727]">
+        <span className="text-base font-medium">AI Chatbot</span>
       </div>
 
       {/* Messages */}
-      <div style={styles.messages}>
+      <div className="flex flex-col flex-1 gap-2 p-4 overflow-y-auto">
         {messages.length === 0 && (
-          <p style={styles.placeholderText}>Ask anything about this video...</p>
+          <p className="text-[#aaaaaa] text-sm text-center mt-10">
+            Ask anything about this video...
+          </p>
         )}
+
         {messages.map((msg, index) => (
           <div
             key={index}
-            style={msg.role === "user" ? styles.userBubble : styles.aiBubble}
+            className={
+              msg.role === "user"
+                ? "self-end bg-[#272727] text-[#f1f1f1] px-4 py-2 rounded-[18px_18px_4px_18px] max-w-[80%] text-sm"
+                : "self-start bg-[#1f1f1f] text-[#f1f1f1] text-left px-4 py-2 rounded-[18px_18px_18px_4px] max-w-[80%] text-sm border border-[#272727]"
+            }
           >
             {msg.text}
           </div>
         ))}
 
-        {isLoading && (
-          <div style={styles.aiBubble}>
-            <span>...</span>
-          </div>
-        )}
+        {/* Loading bubble */}
+        {isLoading && <PulseDots />}
       </div>
 
       {/* Input */}
-      <div style={styles.inputArea}>
+      <div className="flex gap-2 p-3 border-t border-[#272727]">
         <input
-          style={styles.input}
+          className="flex-1 bg-[#272727] border border-[#3f3f3f] rounded-full px-4 py-2 text-[#f1f1f1] text-sm outline-none"
           placeholder="Type a message..."
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -149,11 +155,9 @@ function App() {
           disabled={isLoading}
         />
         <button
-          style={{
-            ...styles.sendButton,
-            opacity: isLoading ? 0.5 : 1,
-            cursor: isLoading ? "not-allowed" : "pointer",
-          }}
+          className={`bg-[#ff0000] text-white rounded-full px-4 py-2 text-sm border-none ${
+            isLoading ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
+          }`}
           onClick={handleSend}
           disabled={isLoading}
         >
@@ -163,98 +167,5 @@ function App() {
     </div>
   );
 }
-
-const styles: Record<string, React.CSSProperties> = {
-  container: {
-    display: "flex",
-    flexDirection: "column",
-    height: "100vh",
-    backgroundColor: "#0f0f0f",
-    color: "#f1f1f1",
-    fontFamily: "Roboto, Arial, sans-serif",
-  },
-  header: {
-    padding: "16px",
-    borderBottom: "1px solid #272727",
-  },
-  headerTitle: {
-    fontSize: "16px",
-    fontWeight: "500",
-  },
-  messages: {
-    flex: 1,
-    padding: "16px",
-    overflowY: "auto",
-    display: "flex",
-    flexDirection: "column",
-    gap: "8px",
-  },
-  placeholderText: {
-    color: "#aaaaaa",
-    fontSize: "14px",
-    textAlign: "center",
-    marginTop: "40px",
-  },
-  userBubble: {
-    alignSelf: "flex-end",
-    backgroundColor: "#272727",
-    color: "#f1f1f1",
-    padding: "10px 14px",
-    borderRadius: "18px 18px 4px 18px",
-    maxWidth: "80%",
-    fontSize: "14px",
-  },
-  aiBubble: {
-    alignSelf: "flex-start",
-    backgroundColor: "#1f1f1f",
-    textAlign: "left",
-    color: "#f1f1f1",
-    padding: "10px 14px",
-    borderRadius: "18px 18px 18px 4px",
-    maxWidth: "80%",
-    fontSize: "14px",
-    border: "1px solid #272727",
-  },
-  inputArea: {
-    padding: "12px",
-    borderTop: "1px solid #272727",
-    display: "flex",
-    gap: "8px",
-  },
-  input: {
-    flex: 1,
-    backgroundColor: "#272727",
-    border: "1px solid #3f3f3f",
-    borderRadius: "20px",
-    padding: "8px 16px",
-    color: "#f1f1f1",
-    fontSize: "14px",
-    outline: "none",
-  },
-  sendButton: {
-    backgroundColor: "#ff0000",
-    color: "#ffffff",
-    border: "none",
-    borderRadius: "20px",
-    padding: "8px 16px",
-    fontSize: "14px",
-  },
-  emptyState: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    height: "100vh",
-  },
-  emptyIcon: {
-    fontSize: "48px",
-    marginBottom: "16px",
-  },
-  emptyText: {
-    color: "#aaaaaa",
-    fontSize: "14px",
-    textAlign: "center",
-  },
-};
 
 export default App;
