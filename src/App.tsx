@@ -1,17 +1,100 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 
-export default function App() {
+type Message = {
+  role: "user" | "ai";
+  text: string;
+};
+
+const API_BASE_URL = "http://127.0.0.1:8000";
+
+function App() {
   const [isOnVideoPage, setIsOnVideoPage] = useState(false);
+  const [videoId, setVideoId] = useState<string | null>(null);
+  const [sessionId, setSessionId] = useState<string>("");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+
+  function extractVideoId(url: string) {
+    const urlParams = new URLSearchParams(new URL(url).search);
+    const id = urlParams.get("v");
+
+    if (id) {
+      queueMicrotask(() => {
+        setVideoId(id);
+        setIsOnVideoPage(true);
+      });
+    } else {
+      queueMicrotask(() => {
+        setVideoId(null);
+        setIsOnVideoPage(false);
+      });
+    }
+  }
+
+  async function handleSend() {
+    if (!input.trim() || isLoading) return;
+
+    const question = input.trim();
+
+    queueMicrotask(() => {
+      setMessages((prev) => [...prev, { role: "user", text: question }]);
+      setInput("");
+      setIsLoading(true);
+    });
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/ask`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          video_id: videoId,
+          question: question,
+          session_id: sessionId,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("API request failed");
+      }
+
+      const data = await response.json();
+
+      queueMicrotask(() => {
+        setMessages((prev) => [...prev, { role: "ai", text: data.answer }]);
+        setIsLoading(false);
+      });
+    } catch (error) {
+      console.error("Error:", error);
+      queueMicrotask(() => {
+        setMessages((prev) => [
+          ...prev,
+          { role: "ai", text: "Something went wrong. Please try again." },
+        ]);
+        setIsLoading(false);
+      });
+    }
+  }
 
   useEffect(() => {
+    queueMicrotask(() => {
+      setSessionId(crypto.randomUUID());
+    });
+
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       const url = tabs[0]?.url || "";
-      setIsOnVideoPage(url.includes("youtube.com/watch"));
+      extractVideoId(url);
     });
 
     chrome.tabs.onUpdated.addListener((_, changeInfo) => {
       if (changeInfo.url) {
-        setIsOnVideoPage(changeInfo.url.includes("youtube.com/watch"));
+        extractVideoId(changeInfo.url);
+        queueMicrotask(() => {
+          setSessionId(crypto.randomUUID());
+          setMessages([]);
+        });
       }
     });
   }, []);
@@ -29,15 +112,53 @@ export default function App() {
 
   return (
     <div style={styles.container}>
+      {/* Header */}
       <div style={styles.header}>
         <span style={styles.headerTitle}>AI Chatbot</span>
       </div>
+
+      {/* Messages */}
       <div style={styles.messages}>
-        <p style={styles.placeholderText}>Ask anything about this video...</p>
+        {messages.length === 0 && (
+          <p style={styles.placeholderText}>Ask anything about this video...</p>
+        )}
+        {messages.map((msg, index) => (
+          <div
+            key={index}
+            style={msg.role === "user" ? styles.userBubble : styles.aiBubble}
+          >
+            {msg.text}
+          </div>
+        ))}
+
+        {isLoading && (
+          <div style={styles.aiBubble}>
+            <span>...</span>
+          </div>
+        )}
       </div>
+
+      {/* Input */}
       <div style={styles.inputArea}>
-        <input style={styles.input} placeholder="Type a message..." />
-        <button style={styles.sendButton}>Send</button>
+        <input
+          style={styles.input}
+          placeholder="Type a message..."
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && handleSend()}
+          disabled={isLoading}
+        />
+        <button
+          style={{
+            ...styles.sendButton,
+            opacity: isLoading ? 0.5 : 1,
+            cursor: isLoading ? "not-allowed" : "pointer",
+          }}
+          onClick={handleSend}
+          disabled={isLoading}
+        >
+          Send
+        </button>
       </div>
     </div>
   );
@@ -64,12 +185,35 @@ const styles: Record<string, React.CSSProperties> = {
     flex: 1,
     padding: "16px",
     overflowY: "auto",
+    display: "flex",
+    flexDirection: "column",
+    gap: "8px",
   },
   placeholderText: {
     color: "#aaaaaa",
     fontSize: "14px",
     textAlign: "center",
     marginTop: "40px",
+  },
+  userBubble: {
+    alignSelf: "flex-end",
+    backgroundColor: "#272727",
+    color: "#f1f1f1",
+    padding: "10px 14px",
+    borderRadius: "18px 18px 4px 18px",
+    maxWidth: "80%",
+    fontSize: "14px",
+  },
+  aiBubble: {
+    alignSelf: "flex-start",
+    backgroundColor: "#1f1f1f",
+    textAlign: "left",
+    color: "#f1f1f1",
+    padding: "10px 14px",
+    borderRadius: "18px 18px 18px 4px",
+    maxWidth: "80%",
+    fontSize: "14px",
+    border: "1px solid #272727",
   },
   inputArea: {
     padding: "12px",
@@ -94,7 +238,6 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "20px",
     padding: "8px 16px",
     fontSize: "14px",
-    cursor: "pointer",
   },
   emptyState: {
     display: "flex",
@@ -113,3 +256,5 @@ const styles: Record<string, React.CSSProperties> = {
     textAlign: "center",
   },
 };
+
+export default App;
